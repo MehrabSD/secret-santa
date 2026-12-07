@@ -30,6 +30,19 @@ test('createGame gives a 6-char code and a lobby with the host as a player', asy
   assert.equal(Object.keys(players).length, 4);
 });
 
+test('createGame never leaves a game without meta (Firebase rule: games/$code needs meta)', async () => {
+  const inner = createMemoryStore();
+  const store = {
+    ...inner,
+    async update(u) {
+      await inner.update(u);
+      const games = (await inner.get('games')) || {};
+      for (const [code, gm] of Object.entries(games)) assert.ok(gm.meta, `game ${code} written without meta`);
+    },
+  };
+  await g.createGame(store, { name: 'H', pin: '1234', budgetOn: false, dareOn: false, revealAt: REVEAL }, T0);
+});
+
 test('createGame validates pin, name, budget and reveal date', async () => {
   const store = createMemoryStore();
   const base = { name: 'H', pin: '1234', budgetOn: true, min: 500, max: 1000, dareOn: false, revealAt: REVEAL };

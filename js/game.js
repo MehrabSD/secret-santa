@@ -34,12 +34,13 @@ async function hostMeta(store, s) {
   return meta;
 }
 
-async function addPlayer(store, code, name, pin, now, extra = {}) {
+/** extra(playerId) returns more paths to write in the same update. */
+async function addPlayer(store, code, name, pin, now, extra = () => ({})) {
   const { publicJwk, privateJwk } = await newKeyPair();
   const playerId = makeId();
   const lk = await loginKey(code, name, pin);
   await store.update({
-    ...extra,
+    ...extra(playerId),
     [`${g(code)}/players/${playerId}`]: { name, publicJwk, mode: 'none', list: [], joinedAt: now },
     [`logins/${lk}`]: { code, playerId, privateJwk },
   });
@@ -57,15 +58,13 @@ export async function createGame(store, opts, now = Date.now()) {
   if (!(Number(opts.revealAt) > now)) fail('Pick a reveal date in the future.');
   let code;
   do code = makeCode(); while (await store.get(`${g(code)}/meta`));
-  const session = await addPlayer(store, code, name, opts.pin, now);
-  await store.update({
+  return addPlayer(store, code, name, opts.pin, now, (playerId) => ({
     [`${g(code)}/meta`]: {
-      hostId: session.playerId, phase: 'lobby', budgetOn,
+      hostId: playerId, phase: 'lobby', budgetOn,
       min: budgetOn ? min : 0, max: budgetOn ? max : 0,
       dareOn: !!opts.dareOn, revealAt: Number(opts.revealAt), createdAt: now,
     },
-  });
-  return session;
+  }));
 }
 
 export async function joinGame(store, rawCode, rawName, pin, now = Date.now()) {

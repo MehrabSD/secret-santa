@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "games": {
+      "$code": {
+        ".read": true,
+        ".write": "newData.exists()",
+        ".validate": "$code.length === 6 && newData.hasChild('meta')",
+        "meta": {
+          ".validate": "newData.hasChildren(['hostId', 'phase', 'revealAt'])",
+          "phase": { ".validate": "newData.val() === 'lobby' || newData.val() === 'drawn' || newData.val() === 'revealed'" }
+        },
+        "players": {
+          "$pid": {
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30" }
+          }
+        },
+        "hints": {
+          "$rid": {
+            "forReceiver": { ".validate": "newData.isString() && newData.val().length < 5000" },
+            "forSanta": { ".validate": "newData.isString() && newData.val().length < 5000" },
+            "forHost": { ".validate": "newData.isString() && newData.val().length < 5000" }
+          }
+        },
+        "ratings": {
+          "$rid": {
+            "stars": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5" },
+            "comment": { ".validate": "newData.isString() && newData.val().length <= 120" }
+          }
+        }
+      }
+    },
+    "logins": {
+      "$key": {
+        ".read": true,
+        ".write": "!data.exists() || !root.child('games').child(data.child('code').val()).child('players').child(data.child('playerId').val()).exists()",
+        ".validate": "newData.hasChildren(['code', 'playerId', 'privateJwk'])"
+      }
+    }
+  }
+}
