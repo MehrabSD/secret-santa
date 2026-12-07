@@ -68,6 +68,17 @@ test('restrictions are saved and only editable in the lobby', async () => {
   await assert.rejects(g.setRestriction(store, asha, 'none', []), /locked/i);
 });
 
+test('"only these" with nobody ticked is refused', async () => {
+  const { store, asha } = await setup();
+  await assert.rejects(g.setRestriction(store, asha, 'only', []), /Tick at least one person/);
+});
+
+test('impossible draw caused by one player names them in a readable sentence', async () => {
+  const { store, host, asha, ben, cara } = await setup();
+  await g.setRestriction(store, asha, 'block', [host.playerId, ben.playerId, cara.playerId]);
+  await assert.rejects(g.runDraw(store, host), /Can't draw: Asha's choices leave nobody they can get\./);
+});
+
 test('only the host can draw', async () => {
   const { store, asha } = await setup();
   await assert.rejects(g.runDraw(store, asha), /Only the host/);

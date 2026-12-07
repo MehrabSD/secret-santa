@@ -1,6 +1,6 @@
 // Game actions. Every function takes the store first; sessions are { code, playerId, privateJwk }.
 import {
-  drawAssignments, randomBudget, hintWindowOpen, leaderboard, dareTargets, makeCode, makeId,
+  drawAssignments, allowedReceivers, randomBudget, hintWindowOpen, leaderboard, dareTargets, makeCode, makeId,
 } from './logic.js';
 import { newKeyPair, encryptFor, decryptWith, loginKey } from './crypto.js';
 
@@ -95,6 +95,7 @@ export async function setRestriction(store, s, mode, list) {
   const meta = await getMeta(store, s.code);
   if (meta.phase !== 'lobby') fail('Choices are locked once names are drawn.');
   if (!['none', 'block', 'only'].includes(mode)) fail('Unknown choice.');
+  if (mode === 'only' && !(list || []).length) fail('Tick at least one person you could get.');
   await store.update({
     [`${g(s.code)}/players/${s.playerId}/mode`]: mode,
     [`${g(s.code)}/players/${s.playerId}/list`]: mode === 'none' ? [] : [...new Set(list)],
@@ -140,7 +141,13 @@ export async function runDraw(store, s, rng = Math.random, now = Date.now()) {
     if (result.unreachable.length) {
       fail(`Can't draw: nobody is allowed to get ${nameList(result.unreachable, players)}. Someone needs to unblock them.`);
     }
-    fail(`Can't draw: ${nameList(result.tightest, players)} allow too few people between them. Ask them to loosen their choices.`);
+    if (result.tightest.length === 1) {
+      const [id] = result.tightest;
+      const none = !allowedReceivers(list.find((p) => p.id === id), list).length;
+      fail(`Can't draw: ${players[id].name}'s choices leave ${none ? 'nobody they can get' : 'too few people to get'}. Ask them to loosen their choices.`);
+    }
+    const names = result.tightest.map((id) => players[id]?.name || '?');
+    fail(`Can't draw: ${names.slice(0, -1).join(', ')} and ${names.at(-1)} allow too few people between them. Ask them to loosen their choices.`);
   }
   const budgets = {};
   const secret = {};
